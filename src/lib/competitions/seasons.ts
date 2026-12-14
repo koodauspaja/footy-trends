@@ -37,9 +37,7 @@ export function isChoosable(selectable: SeasonOption[], seasonId: number): boole
 }
 
 export type SeasonParamResult =
-  | { kind: "absent" }
-  | { kind: "valid"; seasonId: number }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; seasonId: number } | { kind: "invalid" };
 
 /**
  * Formats a season start year as `2024/25`, zero-padding a century rollover,

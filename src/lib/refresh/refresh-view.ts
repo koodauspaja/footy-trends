@@ -197,8 +197,7 @@ export type ApplyResult =
   | { ok: false; reason: RefreshFailureReason; preview?: RefreshPreview | undefined };
 
 export type SeasonsResult =
-  | { ok: true; seasons: SeasonChoice[] }
-  | { ok: false; reason: RefreshFailureReason };
+  { ok: true; seasons: SeasonChoice[] } | { ok: false; reason: RefreshFailureReason };
 
 /**
  * One row of the run list, as the page hands it to the client component.

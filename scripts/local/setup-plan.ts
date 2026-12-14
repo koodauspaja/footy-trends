@@ -51,9 +51,7 @@ export function composeDatabaseUrl(password: string): string {
  * decisions/400-one-command-setup.md
  */
 export type ComposeCredential =
-  | { kind: "elsewhere" }
-  | { kind: "unreadable" }
-  | { kind: "password"; value: string };
+  { kind: "elsewhere" } | { kind: "unreadable" } | { kind: "password"; value: string };
 
 export function composeCredential(url: string): ComposeCredential {
   // The database name is part of the question, not just the server: another
@@ -227,8 +225,7 @@ export function planEnv({
  * decisions/400-one-command-setup.md
  */
 type PasswordChoice =
-  | { kind: "ready"; password: string; note: string | null }
-  | { kind: "stop"; message: string };
+  { kind: "ready"; password: string; note: string | null } | { kind: "stop"; message: string };
 
 function choosePassword({
   configured,

@@ -464,9 +464,7 @@ export async function getRoundMatches(
 }
 
 export type CupSeasonResult =
-  | { status: "ok"; matches: NormalizedProviderMatch[] }
-  | { status: "empty" }
-  | { status: "error" };
+  { status: "ok"; matches: NormalizedProviderMatch[] } | { status: "empty" } | { status: "error" };
 
 /**
  * A cup season's full match list, every stage, from which its page derives

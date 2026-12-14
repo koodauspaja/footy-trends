@@ -42,8 +42,7 @@ export type TeamContextResult =
  * decisions/020-context-free-team-page.md
  */
 export type TeamPageSource =
-  | { kind: "football-data"; region: CompetitionRegion }
-  | { kind: "taso"; bucket: "domestic" };
+  { kind: "football-data"; region: CompetitionRegion } | { kind: "taso"; bucket: "domestic" };
 
 /**
  * The team's newest stored match decides, so the ordering has to be total.
