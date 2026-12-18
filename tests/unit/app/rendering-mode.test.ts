@@ -341,6 +341,23 @@ describe("pages are not prerendered unless declared static", () => {
     expect(optsOutOfPrerender(withZero)).toBe(true);
   });
 
+  it("follows no import that compiles away", () => {
+    const source = sourceFile(
+      "x.tsx",
+      [
+        'import type { A } from "next/headers";',
+        'import { type B } from "@/lib/b";',
+        'export type { C } from "@/lib/c";',
+        'import "@/lib/d";',
+        'import { e } from "@/lib/e";',
+        'export { f } from "@/lib/f";',
+        'const g = await import("@/lib/g");',
+      ].join("\n")
+    );
+
+    expect(moduleSpecifiers(source)).toEqual(["@/lib/d", "@/lib/e", "@/lib/f", "@/lib/g"]);
+  });
+
   it("recognises a page that genuinely takes request props", () => {
     const source = parse(path.join(APP_DIR, "national-teams", "standings", "page.tsx"));
 
