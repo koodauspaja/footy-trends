@@ -37,6 +37,7 @@ import { afterAll, describe, expect, it } from "vitest";
  * decisions/264-sign-up-beyond-test-users.md
  * decisions/302-privacy-policy-and-footer.md
  * decisions/303-terms-and-attribution.md
+ * decisions/744-typescript-7-1.md
  */
 
 const APP_DIR = path.join(process.cwd(), "src", "app");
