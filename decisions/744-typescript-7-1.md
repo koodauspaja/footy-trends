@@ -13,8 +13,9 @@ Chore #744, the follow-up `decisions/650-typescript-7.md` set: TypeScript moves 
 | A tree read after its lease is disposed | The same statements, positions, text and walk as before the dispose: the tree is decoded in this process |
 | A process that never closes its client | Exits, and leaves no `tsc` behind: the library kills its children on exit |
 | A string compiler option, `target: "esnext"` | The compiler process panics (`interface {} is string, not float64`) instead of returning an error. `ScriptTarget.ESNext` works |
-| CI's Typecheck step | Pending: measured on this pull request's run, against 6.0.3's 10–16 s |
-| SonarCloud | Pending: this pull request's analysis |
+| CI's Typecheck step | 3 s on this pull request's first run, against 10–16 s on 6.0.3's last six green runs |
+| SonarCloud | Analysed this pull request with no issue and no hotspot. Its log reads `Creating TypeScript(6.0.3) program` while the lockfile has 7.1.2, so it uses a TypeScript of its own, not ours |
+| A Railway environment from this branch (`ts71`, by `railway-environment.yml`) | Built, and `/api/health` reported the database and Redis ok at this branch's commit |
 
 | Decision | Why |
 |---|---|
@@ -24,7 +25,8 @@ Chore #744, the follow-up `decisions/650-typescript-7.md` set: TypeScript moves 
 | **Each ported test file opens one client and closes it in `afterAll`** | One process per file, not one per parse. The file owns it, so the file ends it |
 | **Compiler options are passed as the enum's number** | A string crashes the compiler process instead of failing. The comment in `backfill-run.test.ts` says so, because nothing else would |
 | **`ImportClause.isTypeOnly` is read as `phaseModifier === SyntaxKind.TypeKeyword`** | 7.1 has no `isTypeOnly` on the clause. 6.x's getter returned the same comparison, and a probe gave the same answer for `import type`, `import type {}`, `import { type }`, a bare import and `import defer` |
-| **`rendering-mode.test.ts` gains a test for the imports `moduleSpecifiers` skips** | That changed line had no test: replacing it with `false` passed. Each of its five conditions now fails the new test when replaced |
+| **`rendering-mode.test.ts` gains a test for the imports `moduleSpecifiers` skips** | That changed line had no test: replacing it with `false` passed. Each of its conditions now fails the new test when replaced |
+| **`moduleSpecifiers` follows an import with a default binding beside type-only names, and an empty `{}` list** | Sourcery found both read as type-only, so a page reaching request state through either would have passed as static. A default binding is a value, and an empty list names nothing to erase. Neither shape is in `src/` today |
 | **`ScriptTarget.Latest` is dropped from `createSourceFile`** | 7.1 takes only a script kind and always parses the newest syntax. The comment checker still passes its kind, so a `.mjs` file is read as TypeScript as before |
 | **Next's tsconfig `plugins` entry stays** | 7.1 has no `tsserver`, so the plugin does not load, which 650 accepted. But `next build` writes the entry back whenever it is missing and reformats the whole file, so removing it would leave the checkout changed after every build |
 | **`scripts/environments/railway-environment.ts` is unchanged** | 7.1.2 accepts the destructuring the beta flagged (TS7031) |
