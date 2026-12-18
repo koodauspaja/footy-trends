@@ -1,8 +1,30 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import {
+  type ArrowFunction,
+  type FunctionDeclaration,
+  type FunctionExpression,
+  isArrowFunction,
+  isCallExpression,
+  isExportAssignment,
+  isExportDeclaration,
+  isExpressionStatement,
+  isFunctionDeclaration,
+  isFunctionExpression,
+  isIdentifier,
+  isImportDeclaration,
+  isNamedExports,
+  isNamedImports,
+  isStringLiteral,
+  isVariableStatement,
+  type Node,
+  type ParameterDeclaration,
+  type SourceFile,
+  SyntaxKind,
+} from "typescript/ast";
+import { API } from "typescript/sync";
+import { afterAll, describe, expect, it } from "vitest";
 
 /**
  * Which pages Next may prerender: a page is static only if named in `STATIC_BY_DESIGN`,
@@ -46,38 +68,47 @@ async function pageFiles(dir: string): Promise<string[]> {
   return found;
 }
 
-function parse(file: string): ts.SourceFile {
-  return ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+const compiler = new API();
+afterAll(() => compiler.close());
+
+function sourceFile(fileName: string, text: string): SourceFile {
+  const lease = compiler.createSourceFile(fileName, text);
+  lease.dispose();
+  return lease.sourceFile;
+}
+
+function parse(file: string): SourceFile {
+  return sourceFile(file, readFileSync(file, "utf8"));
 }
 
 // Whether the default-exported component declares a request-scoped prop. Read
 // off the signature, not searched for in the text: a comment that mentions
 // `searchParams` must not count.
-function takesRequestProps(source: ts.SourceFile): boolean {
+function takesRequestProps(source: SourceFile): boolean {
   // Any parameter at all: a Next page component is called with one prop object
   // whose only members are `params` and `searchParams`, so
   // `function Page(props)` is request-dependent whatever it calls it.
-  const declaresRequestProp = (parameters: readonly ts.ParameterDeclaration[]) =>
+  const declaresRequestProp = (parameters: readonly ParameterDeclaration[]) =>
     parameters.length > 0;
 
   // Any callable, however it was written.
   const isCallable = (
-    node: ts.Node
-  ): node is ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression =>
-    ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+    node: Node
+  ): node is FunctionDeclaration | ArrowFunction | FunctionExpression =>
+    isFunctionDeclaration(node) || isArrowFunction(node) || isFunctionExpression(node);
 
   // Named callables in the file, so `export default Page` can be followed back
   // to its declaration: both `function Page()` and `const Page = () => {}` land
   // here.
-  const byName = new Map<string, readonly ts.ParameterDeclaration[]>();
+  const byName = new Map<string, readonly ParameterDeclaration[]>();
   for (const statement of source.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.name) {
+    if (isFunctionDeclaration(statement) && statement.name) {
       byName.set(statement.name.text, statement.parameters);
     }
-    if (ts.isVariableStatement(statement)) {
+    if (isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         const initializer = declaration.initializer;
-        if (initializer && isCallable(initializer) && ts.isIdentifier(declaration.name)) {
+        if (initializer && isCallable(initializer) && isIdentifier(declaration.name)) {
           byName.set(declaration.name.text, initializer.parameters);
         }
       }
@@ -88,21 +119,21 @@ function takesRequestProps(source: ts.SourceFile): boolean {
     // `export default function Page({ searchParams })` and
     // `export default async function Page(...)`.
     if (
-      ts.isFunctionDeclaration(statement) &&
-      statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) &&
+      isFunctionDeclaration(statement) &&
+      statement.modifiers?.some((m) => m.kind === SyntaxKind.DefaultKeyword) &&
       declaresRequestProp(statement.parameters)
     ) {
       return true;
     }
 
-    if (!ts.isExportAssignment(statement) || statement.isExportEquals) continue;
+    if (!isExportAssignment(statement) || statement.isExportEquals) continue;
 
     // `export default ({ params }) => …` and `export default function (…) {}`.
     const expression = statement.expression;
     if (isCallable(expression) && declaresRequestProp(expression.parameters)) return true;
 
     // `export default Page`, where `Page` is declared above.
-    if (ts.isIdentifier(expression)) {
+    if (isIdentifier(expression)) {
       const parameters = byName.get(expression.text);
       if (parameters && declaresRequestProp(parameters)) return true;
     }
@@ -113,12 +144,12 @@ function takesRequestProps(source: ts.SourceFile): boolean {
 
 // Whether the page opts out of build-time rendering. Only these two do: a
 // positive `revalidate` is still prerendered, and merely re-renders afterwards.
-function optsOutOfPrerender(source: ts.SourceFile): boolean {
+function optsOutOfPrerender(source: SourceFile): boolean {
   let found = false;
 
   for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    if (!statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    if (!isVariableStatement(statement)) continue;
+    if (!statement.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword)) continue;
 
     for (const declaration of statement.declarationList.declarations) {
       const name = declaration.name.getText(source);
@@ -134,53 +165,53 @@ function optsOutOfPrerender(source: ts.SourceFile): boolean {
 // Every module a file pulls in. `await import("…")` counts: the repository uses
 // it to keep `@/lib/auth/auth` off an import path. `import type` does not: it is
 // erased at compile time, and a false alarm is what gets a guard deleted.
-function moduleSpecifiers(source: ts.SourceFile): string[] {
+function moduleSpecifiers(source: SourceFile): string[] {
   const found: string[] = [];
 
   for (const statement of source.statements) {
-    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+    if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)) {
       const clause = statement.importClause;
       // `import type X from` and `import { type X }` alike: erased, so not a
       // dependency. A bare `import "…"` has no clause and is a real side effect.
       const typeOnly =
-        clause?.isTypeOnly === true ||
+        clause?.phaseModifier === SyntaxKind.TypeKeyword ||
         (clause?.namedBindings !== undefined &&
-          ts.isNamedImports(clause.namedBindings) &&
+          isNamedImports(clause.namedBindings) &&
           clause.namedBindings.elements.every((element) => element.isTypeOnly));
       if (!typeOnly) found.push(statement.moduleSpecifier.text);
     }
 
     if (
-      ts.isExportDeclaration(statement) &&
+      isExportDeclaration(statement) &&
       !statement.isTypeOnly &&
       statement.moduleSpecifier !== undefined &&
-      ts.isStringLiteral(statement.moduleSpecifier)
+      isStringLiteral(statement.moduleSpecifier)
     ) {
       // `export { type Foo } from "./m"` is erased too, and marks its type-only
       // ness per element rather than on the statement.
       const clause = statement.exportClause;
       const allTypes =
         clause !== undefined &&
-        ts.isNamedExports(clause) &&
+        isNamedExports(clause) &&
         clause.elements.every((element) => element.isTypeOnly);
       if (!allTypes) found.push(statement.moduleSpecifier.text);
     }
   }
 
-  const visit = (node: ts.Node) => {
+  const visit = (node: Node) => {
     if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      isCallExpression(node) &&
+      node.expression.kind === SyntaxKind.ImportKeyword &&
       node.arguments.length > 0
     ) {
       const [argument] = node.arguments;
       // A computed specifier cannot be resolved statically, and this repository
       // has none — every dynamic import here names a literal module.
-      if (argument !== undefined && ts.isStringLiteral(argument)) found.push(argument.text);
+      if (argument !== undefined && isStringLiteral(argument)) found.push(argument.text);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(source, visit);
+  source.forEachChild(visit);
 
   return found;
 }
@@ -211,12 +242,12 @@ function resolveFirstParty(specifier: string, importer: string): string | null {
 // Whether a module is a server action's. The walk below stops at one, and that
 // is not an exemption: reached from a client component it is a network stub at
 // build time, so what it imports cannot change the page's rendering mode.
-function isServerActionModule(source: ts.SourceFile): boolean {
+function isServerActionModule(source: SourceFile): boolean {
   const first = source.statements[0];
   return (
     first !== undefined &&
-    ts.isExpressionStatement(first) &&
-    ts.isStringLiteral(first.expression) &&
+    isExpressionStatement(first) &&
+    isStringLiteral(first.expression) &&
     first.expression.text === "use server"
   );
 }
@@ -303,18 +334,8 @@ describe("pages are not prerendered unless declared static", () => {
   });
 
   it("does not accept a revalidate interval as an opt-out", () => {
-    const withInterval = ts.createSourceFile(
-      "x.tsx",
-      "export const revalidate = 900;",
-      ts.ScriptTarget.Latest,
-      true
-    );
-    const withZero = ts.createSourceFile(
-      "x.tsx",
-      "export const revalidate = 0;",
-      ts.ScriptTarget.Latest,
-      true
-    );
+    const withInterval = sourceFile("x.tsx", "export const revalidate = 900;");
+    const withZero = sourceFile("x.tsx", "export const revalidate = 0;");
 
     expect(optsOutOfPrerender(withInterval)).toBe(false);
     expect(optsOutOfPrerender(withZero)).toBe(true);
