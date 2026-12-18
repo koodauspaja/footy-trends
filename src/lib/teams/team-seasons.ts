@@ -142,9 +142,7 @@ async function tasoSeasons(teamProviderId: number): Promise<TeamSeasonsResult> {
  * decisions/022-teams-between-tiers.md
  */
 export type TeamNameResult =
-  | { status: "ok"; name: string }
-  | { status: "not_found" }
-  | { status: "error" };
+  { status: "ok"; name: string } | { status: "not_found" } | { status: "error" };
 
 const loadTeamName = cache(async function loadTeamName(
   kind: TeamPageSource["kind"],

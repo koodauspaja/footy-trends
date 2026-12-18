@@ -37,13 +37,7 @@ import {
  * decisions/078-private-groups.md
  */
 export type GroupRefusal =
-  | "not-player"
-  | "full"
-  | "group-limit"
-  | "invalid-link"
-  | "not-member"
-  | "not-owner"
-  | "self";
+  "not-player" | "full" | "group-limit" | "invalid-link" | "not-member" | "not-owner" | "self";
 
 export type GroupOutcome<T> = ({ ok: true } & T) | { ok: false; reason: GroupRefusal };
 

@@ -23,9 +23,7 @@ import { type StreaksSeries, streaksOf } from "./streaks";
  * decisions/530-one-team-panel-builder.md
  */
 export type TeamPanelMatches =
-  | { status: "ok"; finished: HalfTimeMatch[] }
-  | { status: "unavailable" }
-  | { status: "error" };
+  { status: "ok"; finished: HalfTimeMatch[] } | { status: "unavailable" } | { status: "error" };
 
 /**
  * The six loaders, named as `AnalyticsSection` takes them.

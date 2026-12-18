@@ -31,8 +31,7 @@ type EloSnapshot = {
 };
 
 export type EloRatings =
-  | { status: "ok"; ratings: ReadonlyMap<number, TeamRating> }
-  | { status: "error" };
+  { status: "ok"; ratings: ReadonlyMap<number, TeamRating> } | { status: "error" };
 
 /**
  * A team's rating after each of its matches, oldest first.

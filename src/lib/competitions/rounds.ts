@@ -7,9 +7,7 @@ import { parseWholeNumber } from "../providers/provider-ids";
  */
 
 export type RoundParamResult =
-  | { kind: "absent" }
-  | { kind: "valid"; round: number }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; round: number } | { kind: "invalid" };
 
 /**
  * Every round from 1 to the season's highest known matchday.

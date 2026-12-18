@@ -22,8 +22,7 @@ import {
 const MAX_INPUT_PIXELS = 40_000_000;
 
 export type AvatarImageResult =
-  | { ok: true; bytes: Buffer; contentType: string }
-  | { ok: false; reason: AvatarRejection };
+  { ok: true; bytes: Buffer; contentType: string } | { ok: false; reason: AvatarRejection };
 
 /**
  * What the file actually is, read from its first bytes, not from the
