@@ -107,7 +107,7 @@ function takesRequestProps(source: SourceFile): boolean {
     }
     if (isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        const initializer = declaration.initializer;
+        const { initializer } = declaration;
         if (initializer && isCallable(initializer) && isIdentifier(declaration.name)) {
           byName.set(declaration.name.text, initializer.parameters);
         }
@@ -129,7 +129,7 @@ function takesRequestProps(source: SourceFile): boolean {
     if (!isExportAssignment(statement) || statement.isExportEquals) continue;
 
     // `export default ({ params }) => …` and `export default function (…) {}`.
-    const expression = statement.expression;
+    const { expression } = statement;
     if (isCallable(expression) && declaresRequestProp(expression.parameters)) return true;
 
     // `export default Page`, where `Page` is declared above.
@@ -348,6 +348,7 @@ describe("pages are not prerendered unless declared static", () => {
         'import type { A } from "next/headers";',
         'import { type B } from "@/lib/b";',
         'export type { C } from "@/lib/c";',
+        'export { type H } from "@/lib/h";',
         'import "@/lib/d";',
         'import { e } from "@/lib/e";',
         'export { f } from "@/lib/f";',
