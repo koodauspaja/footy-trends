@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { ScriptTarget } from "typescript/ast";
+import { API } from "typescript/sync";
+import { afterAll, describe, expect, it } from "vitest";
 import { canSkip } from "../../../../scripts/backfill/backfill-plan";
 
 /**
@@ -14,6 +15,7 @@ import { canSkip } from "../../../../scripts/backfill/backfill-plan";
  * decisions/036-halftime-comebacks.md
  * decisions/628-zeroed-continuation-tables.md
  * decisions/063-competition-zones.md
+ * decisions/744-typescript-7-1.md
  */
 
 const RAW = readFileSync(
@@ -21,12 +23,19 @@ const RAW = readFileSync(
   "utf8"
 );
 
-// Comments stripped, so the guards below match code and not prose: the script's
-// own comment names the expression these forbid, and a plain text search cannot
-// tell an explanation from a use.
-const SOURCE = ts.transpileModule(RAW, {
-  compilerOptions: { removeComments: true, target: ts.ScriptTarget.ESNext },
-}).outputText;
+const compiler = new API();
+afterAll(() => compiler.close());
+
+// Comments stripped, so the guards below match code and not the prose naming
+// what they forbid. `target` is the enum's number: a string one stops the
+// compiler process instead of returning an error.
+function withoutComments(source: string): string {
+  return compiler.transpileModule(source, {
+    compilerOptions: { removeComments: true, target: ScriptTarget.ESNext },
+  }).outputText;
+}
+
+const SOURCE = withoutComments(RAW);
 
 // The backfill must take the current TASO season from the provider, as the app does,
 // and not from the clock. No test of the pure helpers can see that, because they are
@@ -125,10 +134,9 @@ describe("the backfill's refetch flag", () => {
   // The entry point is the other half of the same wiring: a flag parsed and not
   // passed on would leave every assertion above true and the run unchanged.
   it("is read from the command line and handed to the run", () => {
-    const entryPoint = ts.transpileModule(
-      readFileSync(path.join(process.cwd(), "scripts", "backfill", "backfill.ts"), "utf8"),
-      { compilerOptions: { removeComments: true, target: ts.ScriptTarget.ESNext } }
-    ).outputText;
+    const entryPoint = withoutComments(
+      readFileSync(path.join(process.cwd(), "scripts", "backfill", "backfill.ts"), "utf8")
+    );
 
     expect(entryPoint).toMatch(/refetch\s*=\s*args\.includes\("--refetch"\)/);
     expect(entryPoint).toMatch(/backfill\(\{[^}]*refetch/);
@@ -175,10 +183,9 @@ describe("the backfill's zone levels", () => {
 });
 
 describe("the backfill's entry point", () => {
-  const ENTRY = ts.transpileModule(
-    readFileSync(path.join(process.cwd(), "scripts", "backfill", "backfill.ts"), "utf8"),
-    { compilerOptions: { removeComments: true, target: ts.ScriptTarget.ESNext } }
-  ).outputText;
+  const ENTRY = withoutComments(
+    readFileSync(path.join(process.cwd(), "scripts", "backfill", "backfill.ts"), "utf8")
+  );
 
   it("hands --zones to the zone backfill and returns before the full run", () => {
     const zones = ENTRY.slice(

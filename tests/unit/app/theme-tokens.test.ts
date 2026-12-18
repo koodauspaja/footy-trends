@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import {
+  isNoSubstitutionTemplateLiteral,
+  isStringLiteral,
+  isTemplateHead,
+  isTemplateMiddle,
+  isTemplateTail,
+  type Node,
+  type SourceFile,
+} from "typescript/ast";
+import { API } from "typescript/sync";
+import { afterAll, describe, expect, it } from "vitest";
 import { HARDCODED_COLOUR_CLASS, paintsWithShade } from "../../shared/hardcoded-colour";
 
 /**
@@ -13,6 +22,15 @@ import { HARDCODED_COLOUR_CLASS, paintsWithShade } from "../../shared/hardcoded-
  */
 
 const SRC_DIR = path.join(process.cwd(), "src");
+
+const compiler = new API();
+afterAll(() => compiler.close());
+
+function sourceFile(fileName: string, text: string): SourceFile {
+  const lease = compiler.createSourceFile(fileName, text);
+  lease.dispose();
+  return lease.sourceFile;
+}
 
 // `hover:bg-surface` is a variant of `bg-surface`; the rule is about the
 // utility. A utility never contains a colon, so the last one always ends the
@@ -25,16 +43,16 @@ function withoutVariants(className: string): string {
 // not only a `className` initializer: a class in a constant sits one hop away, and nothing else in
 // `src` is shaped like a painting utility. Read off the AST: a text search reads prose as code.
 function hardcodedColoursIn(source: string, fileName = "snippet.tsx"): string[] {
-  const parsed = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+  const parsed = sourceFile(fileName, source);
   const found: string[] = [];
 
-  const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+  const visit = (node: Node): void => {
+    if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) {
       found.push(...node.text.split(/\s+/));
-    } else if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+    } else if (isTemplateHead(node) || isTemplateMiddle(node) || isTemplateTail(node)) {
       found.push(...node.text.split(/\s+/));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(parsed);
 
@@ -43,13 +61,13 @@ function hardcodedColoursIn(source: string, fileName = "snippet.tsx"): string[] 
 
 // Every class name any string in one file could contribute, offending or not.
 function classNamesIn(source: string): string[] {
-  const parsed = ts.createSourceFile("scan.tsx", source, ts.ScriptTarget.Latest, true);
+  const parsed = sourceFile("scan.tsx", source);
   const found: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+  const visit = (node: Node): void => {
+    if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) {
       found.push(...node.text.split(/\s+/));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(parsed);
   return found;
