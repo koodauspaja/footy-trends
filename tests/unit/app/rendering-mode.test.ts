@@ -167,17 +167,22 @@ function optsOutOfPrerender(source: SourceFile): boolean {
 // erased at compile time, and a false alarm is what gets a guard deleted.
 function moduleSpecifiers(source: SourceFile): string[] {
   const found: string[] = [];
+  // An empty list erases nothing it can name, so it is not all types.
+  const allTypeOnly = (elements: readonly { isTypeOnly: boolean }[]) =>
+    elements.length > 0 && elements.every((element) => element.isTypeOnly);
 
   for (const statement of source.statements) {
     if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier)) {
       const clause = statement.importClause;
       // `import type X from` and `import { type X }` alike: erased, so not a
-      // dependency. A bare `import "…"` has no clause and is a real side effect.
+      // dependency. A bare `import "…"` has no clause and is a real side effect,
+      // and a default binding is a value even beside type-only names.
       const typeOnly =
         clause?.phaseModifier === SyntaxKind.TypeKeyword ||
-        (clause?.namedBindings !== undefined &&
+        (clause?.name === undefined &&
+          clause?.namedBindings !== undefined &&
           isNamedImports(clause.namedBindings) &&
-          clause.namedBindings.elements.every((element) => element.isTypeOnly));
+          allTypeOnly(clause.namedBindings.elements));
       if (!typeOnly) found.push(statement.moduleSpecifier.text);
     }
 
@@ -191,9 +196,7 @@ function moduleSpecifiers(source: SourceFile): string[] {
       // ness per element rather than on the statement.
       const clause = statement.exportClause;
       const allTypes =
-        clause !== undefined &&
-        isNamedExports(clause) &&
-        clause.elements.every((element) => element.isTypeOnly);
+        clause !== undefined && isNamedExports(clause) && allTypeOnly(clause.elements);
       if (!allTypes) found.push(statement.moduleSpecifier.text);
     }
   }
@@ -352,11 +355,22 @@ describe("pages are not prerendered unless declared static", () => {
         'import "@/lib/d";',
         'import { e } from "@/lib/e";',
         'export { f } from "@/lib/f";',
+        'import I, { type J } from "@/lib/i";',
+        'import {} from "@/lib/k";',
+        'export {} from "@/lib/l";',
         'const g = await import("@/lib/g");',
       ].join("\n")
     );
 
-    expect(moduleSpecifiers(source)).toEqual(["@/lib/d", "@/lib/e", "@/lib/f", "@/lib/g"]);
+    expect(moduleSpecifiers(source)).toEqual([
+      "@/lib/d",
+      "@/lib/e",
+      "@/lib/f",
+      "@/lib/i",
+      "@/lib/k",
+      "@/lib/l",
+      "@/lib/g",
+    ]);
   });
 
   it("recognises a page that genuinely takes request props", () => {
