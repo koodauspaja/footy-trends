@@ -164,9 +164,7 @@ export function resolvePhaseShape(matches: StagedMatch[]): PhaseShape {
 }
 
 export type StageParamResult =
-  | { kind: "absent" }
-  | { kind: "valid"; stage: string }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; stage: string } | { kind: "invalid" };
 
 /**
  * The `vaihe` query parameter, accepted only when this season has that stage.

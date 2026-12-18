@@ -316,9 +316,7 @@ export function cupFormatFor(code: string): CupFormat {
 }
 
 export type DomesticCompetitionParamResult =
-  | { kind: "absent" }
-  | { kind: "valid"; code: string }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; code: string } | { kind: "invalid" };
 
 /**
  * The `kilpailu` query parameter, accepted only when it names a Finnish

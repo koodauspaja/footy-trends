@@ -6,8 +6,7 @@
  */
 
 export type Invocation =
-  | { ok: true; command: string; args: string[] }
-  | { ok: false; message: string };
+  { ok: true; command: string; args: string[] } | { ok: false; message: string };
 
 export function usageMessage(): string {
   return "Usage: tsx scripts/db/with-test-db.ts <command> [args...]";

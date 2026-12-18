@@ -1,5 +1,38 @@
 import { createHash } from "node:crypto";
-import ts from "typescript";
+import {
+  type CommentRange,
+  type Expression,
+  getLeadingCommentRanges,
+  getTrailingCommentRanges,
+  isArrowFunction,
+  isCallExpression,
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExportAssignment,
+  isExpressionStatement,
+  isFunctionDeclaration,
+  isFunctionExpression,
+  isIdentifier,
+  isImportDeclaration,
+  isInterfaceDeclaration,
+  isJSDoc,
+  isJsxText,
+  isModuleDeclaration,
+  isNamedImports,
+  isPropertyAccessExpression,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+  isTaggedTemplateExpression,
+  isTemplateExpression,
+  isTypeAliasDeclaration,
+  isVariableDeclaration,
+  isVariableStatement,
+  type Node,
+  ScriptKind,
+  type SourceFile,
+  type Statement,
+} from "typescript/ast";
+import { API } from "typescript/sync";
 
 /**
  * The rules a comment is held to: what it may cite, how long it may run and how
@@ -61,18 +94,25 @@ export function sourceFilesAmong(paths: readonly string[]): string[] {
     .sort((left, right) => left.localeCompare(right, "en"));
 }
 
-function scriptKind(file: string): ts.ScriptKind {
-  return file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+function scriptKind(file: string): ScriptKind {
+  return file.endsWith(".tsx") ? ScriptKind.TSX : ScriptKind.TS;
 }
+
+let compiler: API | undefined;
 
 /**
  * A file's syntax tree. Each check takes one already parsed, so a run over the
- * repository parses each file once.
+ * repository parses each file once. The tree is read in this process, so the
+ * compiler process's copy is released at once.
  *
  * decisions/839-mechanical-comment-rules.md
+ * decisions/744-typescript-7-1.md
  */
-export function parse(file: string, source: string): ts.SourceFile {
-  return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind(file));
+export function parse(file: string, source: string): SourceFile {
+  compiler ??= new API();
+  const lease = compiler.createSourceFile(file, source, { scriptKind: scriptKind(file) });
+  lease.dispose();
+  return lease.sourceFile;
 }
 
 /**
@@ -80,8 +120,8 @@ export function parse(file: string, source: string): ts.SourceFile {
  *
  * decisions/531-comments-say-what-code-is-for.md
  */
-function isDirective(statement: ts.Statement): boolean {
-  return ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression);
+function isDirective(statement: Statement): boolean {
+  return isExpressionStatement(statement) && isStringLiteral(statement.expression);
 }
 
 /**
@@ -94,21 +134,21 @@ function isDirective(statement: ts.Statement): boolean {
 export function commentsOf(
   file: string,
   source: string,
-  tree: ts.SourceFile = parse(file, source)
+  tree: SourceFile = parse(file, source)
 ): Comment[] {
-  const ranges = new Map<number, ts.CommentRange>();
+  const ranges = new Map<number, CommentRange>();
 
   const collect = (position: number) => {
     for (const range of [
-      ...(ts.getLeadingCommentRanges(source, position) ?? []),
-      ...(ts.getTrailingCommentRanges(source, position) ?? []),
+      ...(getLeadingCommentRanges(source, position) ?? []),
+      ...(getTrailingCommentRanges(source, position) ?? []),
     ]) {
       ranges.set(range.pos, range);
     }
   };
 
-  const visit = (node: ts.Node) => {
-    if (ts.isJsxText(node) || ts.isJSDoc(node)) return;
+  const visit = (node: Node) => {
+    if (isJsxText(node) || isJSDoc(node)) return;
     const children = node.getChildren(tree);
     if (children.length === 0) collect(node.pos);
     for (const child of children) visit(child);
@@ -116,7 +156,7 @@ export function commentsOf(
   visit(tree);
 
   const firstDeclaration = tree.statements.find(
-    (statement) => !ts.isImportDeclaration(statement) && !isDirective(statement)
+    (statement) => !isImportDeclaration(statement) && !isDirective(statement)
   );
   const headerEnd = firstDeclaration?.getStart(tree) ?? source.length;
   let docSeen = false;
@@ -218,12 +258,12 @@ export function decisionCitations(file: string, comments: readonly Comment[]): F
  *
  * decisions/584-test-names-carry-no-citations.md
  */
-function calledFrom(expression: ts.Expression): string | null {
+function calledFrom(expression: Expression): string | null {
   let current = expression;
-  while (!ts.isIdentifier(current)) {
-    if (ts.isPropertyAccessExpression(current) || ts.isCallExpression(current)) {
+  while (!isIdentifier(current)) {
+    if (isPropertyAccessExpression(current) || isCallExpression(current)) {
       current = current.expression;
-    } else if (ts.isTaggedTemplateExpression(current)) {
+    } else if (isTaggedTemplateExpression(current)) {
       current = current.tag;
     } else {
       return null;
@@ -239,13 +279,13 @@ function calledFrom(expression: ts.Expression): string | null {
  * decisions/584-test-names-carry-no-citations.md
  * decisions/839-mechanical-comment-rules.md
  */
-function testFunctionsOf(tree: ts.SourceFile): Set<string> {
+function testFunctionsOf(tree: SourceFile): Set<string> {
   const names = new Set<string>();
   for (const statement of tree.statements) {
-    const bindings = ts.isImportDeclaration(statement)
+    const bindings = isImportDeclaration(statement)
       ? statement.importClause?.namedBindings
       : undefined;
-    if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
+    if (bindings === undefined || !isNamedImports(bindings)) continue;
     for (const element of bindings.elements) {
       if (TEST_FUNCTIONS.has((element.propertyName ?? element.name).text)) {
         names.add(element.name.text);
@@ -254,19 +294,19 @@ function testFunctionsOf(tree: ts.SourceFile): Set<string> {
   }
   // A file importing none has no test, so its tree is not walked.
   if (names.size === 0) return names;
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+  const visit = (node: Node) => {
+    if (isVariableDeclaration(node) && isIdentifier(node.name)) {
       const from = node.initializer === undefined ? null : calledFrom(node.initializer);
       if (from !== null && names.has(from)) names.add(node.name.text);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(tree);
   return names;
 }
 
-function isFunction(node: ts.Node): boolean {
-  return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+function isFunction(node: Node): boolean {
+  return isArrowFunction(node) || isFunctionExpression(node);
 }
 
 export type TestName = { line: number; text: string; written: boolean };
@@ -278,23 +318,23 @@ export type TestName = { line: number; text: string; written: boolean };
  *
  * decisions/584-test-names-carry-no-citations.md
  */
-export function testNamesOf(tree: ts.SourceFile): TestName[] {
+export function testNamesOf(tree: SourceFile): TestName[] {
   const functions = testFunctionsOf(tree);
   if (functions.size === 0) return [];
   const names: TestName[] = [];
 
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && functions.has(calledFrom(node.expression) ?? "")) {
+  const visit = (node: Node) => {
+    if (isCallExpression(node) && functions.has(calledFrom(node.expression) ?? "")) {
       const [name, ...rest] = node.arguments;
       if (name !== undefined) {
-        const written = ts.isStringLiteralLike(name) || ts.isTemplateExpression(name);
+        const written = isStringLiteralLikeNode(name) || isTemplateExpression(name);
         if (written || rest.some(isFunction)) {
           const line = tree.getLineAndCharacterOfPosition(name.getStart(tree)).line + 1;
           names.push({ line, text: name.getText(tree), written });
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(tree);
   return names;
@@ -381,16 +421,16 @@ function citesARecord(text: string): boolean {
   return text.search(DECISION_PATH) !== -1;
 }
 
-function isDeclaration(statement: ts.Statement): boolean {
+function isDeclaration(statement: Statement): boolean {
   return (
-    ts.isFunctionDeclaration(statement) ||
-    ts.isClassDeclaration(statement) ||
-    ts.isInterfaceDeclaration(statement) ||
-    ts.isTypeAliasDeclaration(statement) ||
-    ts.isEnumDeclaration(statement) ||
-    ts.isVariableStatement(statement) ||
-    ts.isModuleDeclaration(statement) ||
-    ts.isExportAssignment(statement)
+    isFunctionDeclaration(statement) ||
+    isClassDeclaration(statement) ||
+    isInterfaceDeclaration(statement) ||
+    isTypeAliasDeclaration(statement) ||
+    isEnumDeclaration(statement) ||
+    isVariableStatement(statement) ||
+    isModuleDeclaration(statement) ||
+    isExportAssignment(statement)
   );
 }
 
@@ -406,7 +446,7 @@ export function uncitedDeclarations(
   file: string,
   source: string,
   comments: readonly Comment[],
-  tree: ts.SourceFile = parse(file, source)
+  tree: SourceFile = parse(file, source)
 ): Finding[] {
   return tree.statements.filter(isDeclaration).flatMap((statement) => {
     const start = statement.getStart(tree);

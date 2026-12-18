@@ -10,8 +10,7 @@
 export type Outcome = "1" | "X" | "2";
 
 export type Guess =
-  | { kind: "outcome"; outcome: Outcome }
-  | { kind: "score"; homeGoals: number; awayGoals: number };
+  { kind: "outcome"; outcome: Outcome } | { kind: "score"; homeGoals: number; awayGoals: number };
 
 /**
  * The highest tier a settled guess reached; `miss` reached none.

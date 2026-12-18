@@ -182,7 +182,7 @@ export default withSentryConfig(nextConfig, {
   // no release name the plugin skips the release quietly. And no data about the
   // plugin itself sent to Sentry.
   release: uploadsToSentry ? {} : { name: "" },
-  sourcemaps: { disable: uploadsToSentry ? false : "disable-upload" },
+  sourcemaps: { upload: uploadsToSentry },
   telemetry: false,
 
   // For all available options, see:

@@ -197,9 +197,7 @@ export function competitionsInRegion(region: CompetitionRegion): Competition[] {
 }
 
 export type CompetitionParamResult =
-  | { kind: "absent" }
-  | { kind: "valid"; code: string }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; code: string } | { kind: "invalid" };
 
 /**
  * The `kilpailu` query parameter, accepted only when it names a competition of

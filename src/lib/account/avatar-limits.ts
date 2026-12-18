@@ -44,5 +44,4 @@ export type AvatarRejection = "missing" | "too-large" | "unsupported" | "unreada
  * decisions/810-avatar-upload-route.md
  */
 export type SaveAvatarResult =
-  | { ok: true; version: string }
-  | { ok: false; reason: AvatarRejection | "failed" };
+  { ok: true; version: string } | { ok: false; reason: AvatarRejection | "failed" };

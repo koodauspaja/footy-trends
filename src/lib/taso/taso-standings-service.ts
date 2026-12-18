@@ -69,9 +69,7 @@ export type SeasonStandingsResult =
   | { status: "error"; groups: [] };
 
 export type SeasonMatchesResult =
-  | { status: "ok"; matches: MatchRow[] }
-  | { status: "empty" }
-  | { status: "error" };
+  { status: "ok"; matches: MatchRow[] } | { status: "empty" } | { status: "error" };
 
 export type TeamMatchesResult =
   | { status: "ok"; matches: MatchRow[] }
@@ -563,9 +561,7 @@ export async function listSeasonRounds(
 }
 
 export type TasoRoundParamResult =
-  | { kind: "absent" }
-  | { kind: "valid"; round: number }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; round: number } | { kind: "invalid" };
 
 /**
  * The `kierros` parameter, accepted only when it is one of the rounds

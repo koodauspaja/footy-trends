@@ -674,8 +674,7 @@ export async function getWorstOpponents(
  * decisions/044-scorelines-and-goal-averages.md
  */
 export type CompetitionAverages<Group> =
-  | { status: "ok"; rows: Array<Group & { competition: ScoreAverage }> }
-  | { status: "error" };
+  { status: "ok"; rows: Array<Group & { competition: ScoreAverage }> } | { status: "error" };
 
 /**
  * The average home and away score over every finished match with both scores in

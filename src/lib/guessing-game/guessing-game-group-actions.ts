@@ -36,12 +36,7 @@ import { logger } from "@/lib/platform/logger";
  * decisions/078-private-groups.md
  */
 export type GroupActionRefusal =
-  | GroupNameRefusal
-  | "full"
-  | "group-limit"
-  | "invalid-link"
-  | "stale"
-  | "failed";
+  GroupNameRefusal | "full" | "group-limit" | "invalid-link" | "stale" | "failed";
 
 export type GroupActionRefused = { ok: false; reason: GroupActionRefusal };
 

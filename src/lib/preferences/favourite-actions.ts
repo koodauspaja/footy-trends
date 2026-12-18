@@ -19,8 +19,7 @@ import { isRegionSegment } from "@/lib/preferences/regions";
  * decisions/026-favourites.md
  */
 export type ToggleResult =
-  | { ok: true; favorite: boolean }
-  | { ok: false; reason: "limit" | "failed" };
+  { ok: true; favorite: boolean } | { ok: false; reason: "limit" | "failed" };
 
 export type ActionResult = { ok: true } | { ok: false };
 
