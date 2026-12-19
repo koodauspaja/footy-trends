@@ -449,8 +449,8 @@ export function domainsFrom(labels: Iterable<string>): string[] {
  * The domain a release names by its commits alone, with no issue read:
  * `dependencies` when one of them updates a dependency.
  *
- * decisions/471-dependency-updates-are-chores.md
  * decisions/927-dependency-updates-name-their-domain.md
+ * decisions/471-dependency-updates-are-chores.md
  */
 export function commitDomainsIn(decision: VersionDecision): string[] {
   const subjects = [
