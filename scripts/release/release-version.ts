@@ -178,10 +178,9 @@ async function labelsThatExist(domains: string[], token: string | undefined): Pr
 }
 
 /**
- * The domain labels on every issue this release's commits reference, directly
- * or through a pull request that closes it, and the domain its commits name
- * themselves. It throws on failure, so "touches nothing" and "could not be
- * read" stay apart.
+ * The domains of every issue this release's commits reference, directly or
+ * through a pull request that closes it, and those its commits name. It throws
+ * on failure, so "touches nothing" and "could not be read" stay apart.
  *
  * decisions/357-release-domains.md
  * decisions/361-release-domains-on-the-pr.md
