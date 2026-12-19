@@ -335,7 +335,6 @@ const KIND_LABELS = new Set([
   "chore",
   "bug",
   "documentation",
-  "dependencies",
   "duplicate",
   "invalid",
   "question",
@@ -444,6 +443,23 @@ export function domainsFrom(labels: Iterable<string>): string[] {
   return [...new Set([...labels].filter((label) => !KIND_LABELS.has(label)))].sort((a, b) =>
     a.localeCompare(b, "en")
   );
+}
+
+/**
+ * The domain a release names by its commits alone, with no issue read:
+ * `dependencies` when one of them updates a dependency.
+ *
+ * decisions/471-dependency-updates-are-chores.md
+ * decisions/927-dependency-updates-name-their-domain.md
+ */
+export function commitDomainsIn(decision: VersionDecision): string[] {
+  const subjects = [
+    ...decision.breaking,
+    ...decision.features,
+    ...decision.fixes,
+    ...decision.other,
+  ];
+  return subjects.some((subject) => isDependencyUpdate({ subject })) ? ["dependencies"] : [];
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  commitDomainsIn,
   decideVersion,
   describeCommit,
   domainsFrom,
@@ -298,6 +299,10 @@ describe("domainsFrom", () => {
     expect(domainsFrom(["enhancement", "bug"])).toEqual([]);
   });
 
+  it("keeps dependencies, which names what a release touches", () => {
+    expect(domainsFrom(["chore", "dependencies"])).toEqual(["dependencies"]);
+  });
+
   it("answers nothing for no labels at all", async () => {
     expect(domainsFrom([])).toEqual([]);
   });
@@ -437,6 +442,36 @@ describe("labelsOfReferenceResponse", () => {
     const through = labelsOfReferenceResponse(pullRequest(["chore", "guessing-game"]), 773);
 
     expect(domainsFrom([...direct, ...through])).toEqual(["guessing-game"]);
+  });
+});
+
+describe("commitDomainsIn", () => {
+  it.each([
+    ["a fix", "fix(deps): update dependency next to v16.5.1 (#909)"],
+    ["a chore", "chore(deps): update dependency jsdom to v31.3.0 (#922)"],
+    ["a breaking change", "feat(deps)!: update dependency postgres to v5 (#930)"],
+  ])("names dependencies for %s with the deps scope", (_case, subject) => {
+    const decision = decideVersion([c("feat: a thing (#10)"), c(subject)], "v1.0.0");
+
+    expect(commitDomainsIn(decision)).toEqual(["dependencies"]);
+  });
+
+  it("names it once however many dependencies a release updates", () => {
+    const decision = decideVersion(
+      [c("fix(deps): update dependency a to v2 (#1)"), c("chore(deps): update dependency b (#2)")],
+      "v1.0.0"
+    );
+
+    expect(commitDomainsIn(decision)).toEqual(["dependencies"]);
+  });
+
+  it("names nothing for a release with no deps scope, whatever its subjects say", () => {
+    const decision = decideVersion(
+      [c("chore: update the dependency notes (#3)"), c("fix(ui): a deps label (#4)")],
+      "v1.0.0"
+    );
+
+    expect(commitDomainsIn(decision)).toEqual([]);
   });
 });
 

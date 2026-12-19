@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { executablePath, overrideNameFor } from "../shared/executable";
 import {
   type Commit,
+  commitDomainsIn,
   decideVersion,
   domainsFrom,
   formatReleaseNotes,
@@ -178,18 +179,21 @@ async function labelsThatExist(domains: string[], token: string | undefined): Pr
 
 /**
  * The domain labels on every issue this release's commits reference, directly
- * or through a pull request that closes it. It throws on failure, so "touches
- * nothing" and "could not be read" stay apart.
+ * or through a pull request that closes it, and the domain its commits name
+ * themselves. It throws on failure, so "touches nothing" and "could not be
+ * read" stay apart.
  *
  * decisions/357-release-domains.md
  * decisions/361-release-domains-on-the-pr.md
  * decisions/780-release-domains-through-pull-requests.md
+ * decisions/927-dependency-updates-name-their-domain.md
  */
 async function domainsForRelease(decision: ReturnType<typeof decideVersion>): Promise<string[]> {
+  const named = commitDomainsIn(decision);
   const refs = issueRefsIn(decision);
-  // Nothing to look up, so nothing to fail at: a release whose commits name no
-  // issue genuinely touches no resolvable domain.
-  if (refs.length === 0) return [];
+  // Nothing to look up, so nothing to fail at: the commits' own domain is all
+  // a release that references no issue touches.
+  if (refs.length === 0) return domainsFrom(named);
 
   // A missing token is a failure, not an empty answer.
   const token = githubToken();
@@ -226,7 +230,7 @@ async function domainsForRelease(decision: ReturnType<typeof decideVersion>): Pr
         return labelsOfReferenceResponse(await response.json(), ref);
       })
     );
-    return domainsFrom(labels.flat());
+    return domainsFrom([...named, ...labels.flat()]);
   } catch (error) {
     // Thrown on, not swallowed: an empty answer has to mean "this release
     // touches nothing" and nothing else.
