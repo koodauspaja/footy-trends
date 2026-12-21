@@ -138,7 +138,8 @@ Bug. CLAUDE.md makes that pairing a hard rule.
 | `ui` | Navigation, copy, theming and page chrome |
 | `analytics` | Trends, charts, predictions and their calibration |
 | `testing` | Test suites, fixtures, coverage and flakes |
-| `ci` | Workflows, review gates, release tooling and dependencies |
+| `ci` | Workflows, review gates and release tooling |
+| `dependencies` | Third-party packages and their updates. Renovate puts it on its own pull requests, and a release with a `deps`-scoped commit carries it |
 | `infra` | Deployment, production environment, logging and datastores |
 
 `analytics` is split on two axes:

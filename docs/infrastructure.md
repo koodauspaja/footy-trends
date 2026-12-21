@@ -384,7 +384,8 @@ Organization project `Footy Trends` (number 2), private. Status: `Backlog`,
 - **Every issue has a kind label and the matching Issue Type** (`enhancement` →
   Feature, `chore` → Task, `bug` → Bug) and domain labels, which the release
   notes and the release pull request's labels are built from
-  (`docs/setup/002`).
+  (`docs/setup/002`). A release with a `deps`-scoped commit also carries
+  `dependencies`, read from the commit (decisions/927).
 - **Only a human moves a card to `Ready`**, or tells the agent to (CLAUDE.md).
 
 ## Review and analysis
