@@ -34,11 +34,21 @@ jobs:
       contents: read
       # SonarQube Cloud reads the pull request to decorate it.
       pull-requests: read
-    if: |
-      github.actor == vars.OWNER_USERNAME ||
-      github.actor == vars.COLLABORATOR_USERNAME ||
-      github.actor == 'renovate[bot]'
     steps:
+      # A skipped required check counts as passed, so anyone else gets a
+      # failure, before any of their code is checked out.
+      # decisions/935-sonar-gate.md
+      - name: Only the owner, the collaborator and Renovate
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ vars.OWNER_USERNAME }}
+          COLLABORATOR: ${{ vars.COLLABORATOR_USERNAME }}
+        run: |
+          case "$ACTOR" in
+            "$OWNER" | "$COLLABORATOR" | "renovate[bot]") ;;
+            *) echo "::error::SonarCloud runs only for the owner, the collaborator and Renovate, and $ACTOR is neither"; exit 1 ;;
+          esac
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # Required for SonarCloud blame data

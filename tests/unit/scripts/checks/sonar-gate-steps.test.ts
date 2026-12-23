@@ -110,29 +110,31 @@ describe("checkGate", () => {
     ).toEqual(["TO_REVIEW", "REVIEWED"]);
   });
 
-  it("fails on a hotspot found in either review status", async () => {
-    const reviewed = {
-      paging: { total: 1 },
-      hotspots: [
-        {
-          component: `${KEY}:a.ts`,
-          line: 1,
-          ruleKey: "r",
-          securityCategory: "c",
-          status: "REVIEWED",
-          resolution: "SAFE",
-          message: "m",
-        },
-      ],
-    };
-    const read: ReadJson = async (path) =>
-      path.includes("status=REVIEWED") ? reviewed : reader(CLEAN)(path);
+  it.each(["TO_REVIEW", "REVIEWED"])(
+    "fails on a hotspot found only among those %s",
+    async (status) => {
+      const found = {
+        paging: { total: 1 },
+        hotspots: [
+          {
+            component: `${KEY}:a.ts`,
+            line: 1,
+            ruleKey: "r",
+            securityCategory: "c",
+            status,
+            message: "m",
+          },
+        ],
+      };
+      const read: ReadJson = async (path) =>
+        path.includes(`status=${status}`) ? found : reader(CLEAN)(path);
 
-    const result = await checkGate({ pullRequest: 934 }, KEY, read);
+      const result = await checkGate({ pullRequest: 934 }, KEY, read);
 
-    expect(result.passed).toBe(false);
-    expect(result.lines).toContain("Security hotspots: 1");
-  });
+      expect(result.passed).toBe(false);
+      expect(result.lines).toContain("Security hotspots: 1");
+    }
+  );
 
   it("reads which commit was analysed before the findings and again after, when main is judged at one", async () => {
     const read = reader(CLEAN);

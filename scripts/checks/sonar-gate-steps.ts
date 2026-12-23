@@ -115,7 +115,8 @@ export async function runGate(
 }
 
 /**
- * The exit code `runWhenMain` sets.
+ * Runs the command on this process's arguments, environment, properties file
+ * and streams, resolving to the exit code for `runWhenMain` to set.
  *
  * decisions/935-sonar-gate.md
  */
