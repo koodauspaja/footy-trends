@@ -1,0 +1,19 @@
+# 935 — Nothing in SonarCloud: decisions
+
+Chore #935. Adds to `decisions/592-sonar-zero-open-issues-again.md`, which proposed a scheduled check on `main`'s open-issue count as a follow-up and never built one, and to `decisions/933-script-entry-points-use-top-level-await.md`, the third time `main` gathered open issues behind a green gate. The free plan's only quality gate is the built-in **Sonar way**, which cannot be changed: it judges a pull request's new code by ratings, so one major issue passes, and a rule Sonar adds later lands on old lines no gate judges.
+
+`npm run check:sonar` (`scripts/checks/sonar-gate*.ts`) replaces "the gate is green" with "SonarCloud holds nothing".
+
+| Decision | Why |
+|---|---|
+| **A pull request to `main` fails on any issue, security hotspot or duplicated line Sonar holds for it** | Miikka: no pull request merges with a single Sonar issue, and duplications are blocked too. Run after the scan in `sonarcloud.yml`, inside the required `SonarCloud scan` check, so no new required check and no ruleset change |
+| **A release pull request fails while `main` has any of them** | Miikka: the release checks `main`, the pull request checks its own. Sonar cannot say which of `main`'s issues a pull request fixes: the issues API's `fixedInPullRequest` is ignored here (it answered 14 for #932, which fixed none, as for #934, which fixed all 14), and a pull request's own `violations` counts only its own. So a pull request to `main` is not held to `main`'s count, which would also block the one that fixes it, and nothing Sonar flags reaches production. Run in `release.yml`'s unit job, a required check already |
+| **The release check names the commit released, and fails if Sonar's latest analysis of `main` is of another** | A release pull request opened before Sonar finished with `main`'s last push would otherwise be judged on the commit before. Rerunning the job once the analysis lands is the remedy; the message says so |
+| **Issues accepted or marked false positive in SonarCloud's interface, and hotspots in any review status, still fail** | Sonar's own counts leave waived findings out, so a click in its interface would pass the check with the reason outside the repository. 592 put waivers in `sonar-project.properties` with their reason; this makes that the only way. The issues search asks for `OPEN,CONFIRMED,ACCEPTED,FALSE_POSITIVE` |
+| **Every finding is listed: file, line, rule, message, and whether it was waived** | A failure says what to fix, not only how many. Up to 500 of each are listed, and the count beyond them is printed |
+| **Issues, hotspots and duplication from their own endpoints, not the measures API alone** | Measures give counts only, and leave waived issues out. Duplication has no finding list, so it is the one count read from measures: `new_duplicated_lines` for a pull request, `duplicated_lines` for `main`. Sonar leaves `new_duplicated_lines` out for a pull request that changed no line it analyses (#932, lock file only), which reads as 0; missing anywhere else, or unreadable, it fails |
+| **Anything unreadable fails** | A status that is not a success, an answer without its list or total, a commit not named: each is an error, and the command exits 1 with what could not be read |
+| **The token is optional** | The project is public, so `npm run check:sonar -- main` works on any machine; CI passes `SONAR_TOKEN` |
+| **The arguments are a pull request number, or `main` with an optional full commit id** | Decimal digits only, as `check:sourcery` reads them; a short or malformed commit id is refused rather than compared |
+
+Checked against SonarCloud from the branch, before #934 merged: `main` failed with its 15 findings listed, the 14 `S7785` and one `S4790` on `scripts/backup/b2.ts:108` marked false positive in SonarCloud; `main` at a commit not analysed failed naming both commits; #934 and #932 passed with 0, 0 and 0.

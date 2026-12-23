@@ -55,6 +55,16 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+      # Nothing Sonar holds reaches production: `main` has no issue, hotspot
+      # or duplicated line, analysed at the commit this releases.
+      # decisions/935-sonar-gate.md
+      - name: Nothing in SonarCloud for main
+        if: github.event_name == 'pull_request'
+        run: npm run check:sonar -- main "$RELEASED"
+        env:
+          RELEASED: ${{ github.event.pull_request.head.sha }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   integration:
     name: Release — integration tests
     runs-on: ubuntu-latest

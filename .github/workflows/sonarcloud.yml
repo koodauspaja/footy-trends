@@ -79,3 +79,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      # Sonar's gate allows what this project does not: a pull request passes
+      # only with no issue, hotspot or duplicated line at all, waived in Sonar
+      # or not. decisions/935-sonar-gate.md
+      - name: Nothing in SonarCloud for this pull request
+        if: github.event_name == 'pull_request'
+        run: npm run check:sonar -- "$PULL_REQUEST"
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
