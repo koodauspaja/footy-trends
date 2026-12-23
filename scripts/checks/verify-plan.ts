@@ -37,6 +37,7 @@ export const VERIFY_STAGES: readonly Stage[] = [
  * decisions/522-railway-environment-from-code.md
  * decisions/807-database-backup.md
  * decisions/841-commit-subject-gate.md
+ * decisions/935-sonar-gate.md
  */
 export const NOT_A_STAGE: Readonly<Record<string, string>> = {
   "db:migrate":
@@ -54,6 +55,8 @@ export const NOT_A_STAGE: Readonly<Record<string, string>> = {
     "creates a Railway environment, started by hand; it is an action on the infrastructure, not a check of the code",
   backup:
     "backs up production's database on a schedule; it is an action on production's data, not a check of the code",
+  "check:sonar":
+    "reads SonarCloud's analysis of a pull request or of main, which only CI's scan makes; locally there is nothing for it to read",
 };
 
 const RUN_PREFIX = "npm run ";

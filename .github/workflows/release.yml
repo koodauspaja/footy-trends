@@ -55,6 +55,15 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+      # Nothing Sonar holds reaches production: `main` has no issue, hotspot
+      # or duplicated line, analysed at the commit this releases. A hotfix
+      # comes from its own branch, so not here. decisions/935-sonar-gate.md
+      - name: Nothing in SonarCloud for main
+        if: github.event_name == 'pull_request' && github.head_ref == 'main'
+        run: npm run check:sonar -- main "$RELEASED"
+        env:
+          RELEASED: ${{ github.event.pull_request.head.sha }}
+
   integration:
     name: Release — integration tests
     runs-on: ubuntu-latest

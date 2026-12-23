@@ -33,6 +33,7 @@
     "check:boxes": "tsx scripts/checks/issue-boxes.ts",
     "check:commits": "tsx scripts/hooks/commit-subjects.ts",
     "check:sourcery": "tsx scripts/checks/sourcery-review.ts",
+    "check:sonar": "tsx scripts/checks/sonar-gate.ts",
     "setup": "tsx scripts/local/setup-main.ts",
     "start": "next start",
     "test": "npm run test:unit",
