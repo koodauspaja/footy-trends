@@ -4,6 +4,7 @@ import {
   analysisPath,
   duplicatedLines,
   duplicationPath,
+  HOTSPOT_STATUSES,
   hotspotFindings,
   hotspotsPath,
   issueFindings,
@@ -56,22 +57,28 @@ describe("the paths asked", () => {
     expect(query(issuesPath(KEY, MAIN))).not.toHaveProperty("pullRequest");
   });
 
-  it("asks for hotspots in every status", () => {
-    const path = hotspotsPath(KEY, PULL);
+  it("asks for hotspots by review status, naming each, never leaving it to the default", () => {
+    expect(HOTSPOT_STATUSES).toEqual(["TO_REVIEW", "REVIEWED"]);
+    const path = hotspotsPath(KEY, PULL, "REVIEWED");
 
     expect(path.startsWith("/api/hotspots/search?")).toBe(true);
-    expect(query(path)).toEqual({ projectKey: KEY, ps: "500", pullRequest: "934" });
+    expect(query(path)).toEqual({
+      projectKey: KEY,
+      status: "REVIEWED",
+      ps: "500",
+      pullRequest: "934",
+    });
   });
 
   it("asks for new duplicated lines on a pull request, and every one on main", () => {
     expect(query(duplicationPath(KEY, PULL))).toEqual({
       component: KEY,
-      metricKeys: "new_duplicated_lines,new_lines",
+      metricKeys: "new_duplicated_lines,new_lines,new_violations",
       pullRequest: "934",
     });
     expect(query(duplicationPath(KEY, MAIN))).toEqual({
       component: KEY,
-      metricKeys: "duplicated_lines,new_lines",
+      metricKeys: "duplicated_lines,new_lines,new_violations",
       branch: "main",
     });
   });
@@ -145,7 +152,7 @@ describe("issueFindings", () => {
 });
 
 describe("hotspotFindings", () => {
-  it("lists each hotspot with its category and status, and how a review in SonarCloud resolved it", () => {
+  it("lists each hotspot with its rule, category and status, and how a review in SonarCloud resolved it", () => {
     expect(
       hotspotFindings({
         paging: { total: 2 },
@@ -153,6 +160,7 @@ describe("hotspotFindings", () => {
           {
             component: `${KEY}:scripts/backup/b2.ts`,
             line: 108,
+            ruleKey: "typescript:S4790",
             securityCategory: "weak-cryptography",
             status: "REVIEWED",
             resolution: "SAFE",
@@ -161,6 +169,7 @@ describe("hotspotFindings", () => {
           {
             component: `${KEY}:src/db/index.ts`,
             line: 9,
+            ruleKey: "typescript:S5332",
             securityCategory: "others",
             status: "TO_REVIEW",
             message: "Check this.",
@@ -170,8 +179,8 @@ describe("hotspotFindings", () => {
     ).toEqual({
       total: 2,
       lines: [
-        "  scripts/backup/b2.ts:108 weak-cryptography (REVIEWED as SAFE in SonarCloud): Weak hash.",
-        "  src/db/index.ts:9 others (TO_REVIEW): Check this.",
+        "  scripts/backup/b2.ts:108 typescript:S4790 (weak-cryptography, REVIEWED as SAFE in SonarCloud): Weak hash.",
+        "  src/db/index.ts:9 typescript:S5332 (others, TO_REVIEW): Check this.",
       ],
     });
   });
@@ -194,11 +203,20 @@ describe("duplicatedLines", () => {
     ).toBe(3);
   });
 
-  it("is 0 for a pull request that changed no line Sonar analyses", () => {
-    expect(duplicatedLines(answer(), PULL)).toBe(0);
-    expect(duplicatedLines(answer({ metric: "new_lines", periods: [{ value: "0" }] }), PULL)).toBe(
-      0
-    );
+  it("is 0 for a pull request that changed no line Sonar analyses, shown by its issue count", () => {
+    const issues = { metric: "new_violations", periods: [{ value: "0" }] };
+
+    expect(duplicatedLines(answer(issues), PULL)).toBe(0);
+    expect(
+      duplicatedLines(answer(issues, { metric: "new_lines", periods: [{ value: "0" }] }), PULL)
+    ).toBe(0);
+  });
+
+  it("refuses an answer with no measures at all, which only looks like nothing new", () => {
+    expect(() => duplicatedLines(answer(), PULL)).toThrow("no readable new_duplicated_lines");
+    expect(() =>
+      duplicatedLines(answer({ metric: "new_violations", periods: [{}] }), PULL)
+    ).toThrow("no readable new_duplicated_lines");
   });
 
   it("refuses a pull request's count missing beside new lines", () => {
@@ -271,6 +289,13 @@ describe("verdict", () => {
     expect(verdict(MAIN, { ...CLEAN, issues: { total: 3, lines: ["  one"] } }).lines).toContain(
       "  …and 2 more"
     );
+  });
+
+  it("fails rows listed under a total of 0, counting the rows", () => {
+    const result = verdict(PULL, { ...CLEAN, hotspots: { total: 0, lines: ["  h"] } });
+
+    expect(result.passed).toBe(false);
+    expect(result.lines).toContain("Security hotspots: 1");
   });
 
   it("fails main when the latest analysis is of another commit", () => {

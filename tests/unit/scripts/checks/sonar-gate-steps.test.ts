@@ -21,7 +21,12 @@ const COMMIT = "20b7883c656ada6c59d290946f3bafd253cae885";
 const NO_ISSUES = { total: 0, issues: [] };
 const NO_HOTSPOTS = { paging: { total: 0 }, hotspots: [] };
 const NO_DUPLICATION = {
-  component: { measures: [{ metric: "duplicated_lines", value: "0" }] },
+  component: {
+    measures: [
+      { metric: "duplicated_lines", value: "0" },
+      { metric: "new_duplicated_lines", periods: [{ value: "0" }] },
+    ],
+  },
 };
 
 // Answers by the API endpoint a path asks, whatever its query.
@@ -88,22 +93,66 @@ describe("sonarReader", () => {
 });
 
 describe("checkGate", () => {
-  it("reads a pull request's issues, hotspots and duplication, and no analysis", async () => {
+  it("reads a pull request's issues, hotspots in each review status and duplication, and no analysis", async () => {
     const read = reader(CLEAN);
 
     expect((await checkGate({ pullRequest: 934 }, KEY, read)).passed).toBe(true);
     expect(read.asked.map((path) => path.split("?")[0])).toEqual([
       "/api/issues/search",
       "/api/hotspots/search",
+      "/api/hotspots/search",
       "/api/measures/component",
     ]);
+    expect(
+      read.asked
+        .filter((path) => path.includes("status="))
+        .map((path) => /status=(\w+)/.exec(path)?.[1])
+    ).toEqual(["TO_REVIEW", "REVIEWED"]);
   });
 
-  it("reads which commit was analysed when main is judged at one", async () => {
+  it("fails on a hotspot found in either review status", async () => {
+    const reviewed = {
+      paging: { total: 1 },
+      hotspots: [
+        {
+          component: `${KEY}:a.ts`,
+          line: 1,
+          ruleKey: "r",
+          securityCategory: "c",
+          status: "REVIEWED",
+          resolution: "SAFE",
+          message: "m",
+        },
+      ],
+    };
+    const read: ReadJson = async (path) =>
+      path.includes("status=REVIEWED") ? reviewed : reader(CLEAN)(path);
+
+    const result = await checkGate({ pullRequest: 934 }, KEY, read);
+
+    expect(result.passed).toBe(false);
+    expect(result.lines).toContain("Security hotspots: 1");
+  });
+
+  it("reads which commit was analysed before the findings and again after, when main is judged at one", async () => {
     const read = reader(CLEAN);
 
     expect((await checkGate({ branch: "main", revision: COMMIT }, KEY, read)).passed).toBe(true);
     expect(read.asked[0]?.split("?")[0]).toBe("/api/project_analyses/search");
+    expect(read.asked.at(-1)?.split("?")[0]).toBe("/api/project_analyses/search");
+  });
+
+  it("refuses findings read while SonarCloud analysed main again", async () => {
+    let analyses = 0;
+    const read: ReadJson = async (path) => {
+      if (!path.startsWith("/api/project_analyses/search")) return reader(CLEAN)(path);
+      analyses += 1;
+      return { analyses: [{ revision: analyses === 1 ? COMMIT : "b".repeat(40) }] };
+    };
+
+    await expect(checkGate({ branch: "main", revision: COMMIT }, KEY, read)).rejects.toThrow(
+      "SonarCloud analysed main again while this read it. Run it again"
+    );
   });
 
   it("fails main analysed at another commit", async () => {

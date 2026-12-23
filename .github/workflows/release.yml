@@ -63,7 +63,6 @@ jobs:
         run: npm run check:sonar -- main "$RELEASED"
         env:
           RELEASED: ${{ github.event.pull_request.head.sha }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   integration:
     name: Release — integration tests

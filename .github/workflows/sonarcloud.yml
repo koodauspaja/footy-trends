@@ -88,4 +88,3 @@ jobs:
         run: npm run check:sonar -- "$PULL_REQUEST"
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

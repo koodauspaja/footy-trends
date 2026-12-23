@@ -19,6 +19,8 @@ import {
   analysisPath,
   duplicatedLines,
   duplicationPath,
+  type Findings,
+  HOTSPOT_STATUSES,
   hotspotFindings,
   hotspotsPath,
   issueFindings,
@@ -49,8 +51,10 @@ export function sonarReader(token: string | undefined): ReadJson {
 }
 
 /**
- * Reads the scope's issues, hotspots and duplication, and for `main` with a
- * commit named, which commit was analysed; then judges them.
+ * Reads the scope's issues, hotspots in both review statuses and duplication,
+ * then judges them. For `main` at a named commit, which commit was analysed is
+ * read before and after, so findings from a newer analysis are not judged as
+ * the commit's.
  *
  * decisions/935-sonar-gate.md
  */
@@ -59,17 +63,25 @@ export async function checkGate(
   projectKey: string,
   read: ReadJson
 ): Promise<Verdict> {
-  const analysed =
-    "branch" in scope && scope.revision !== undefined
-      ? analysedRevision(await read(analysisPath(projectKey)))
-      : undefined;
+  const judgedAtCommit = "branch" in scope && scope.revision !== undefined;
+  const analysed = judgedAtCommit
+    ? analysedRevision(await read(analysisPath(projectKey)))
+    : undefined;
 
-  return verdict(scope, {
-    issues: issueFindings(await read(issuesPath(projectKey, scope))),
-    hotspots: hotspotFindings(await read(hotspotsPath(projectKey, scope))),
-    duplicated: duplicatedLines(await read(duplicationPath(projectKey, scope)), scope),
-    analysed,
-  });
+  const issues = issueFindings(await read(issuesPath(projectKey, scope)));
+  const hotspots: Findings = { total: 0, lines: [] };
+  for (const status of HOTSPOT_STATUSES) {
+    const found = hotspotFindings(await read(hotspotsPath(projectKey, scope, status)));
+    hotspots.total += found.total;
+    hotspots.lines.push(...found.lines);
+  }
+  const duplicated = duplicatedLines(await read(duplicationPath(projectKey, scope)), scope);
+
+  if (judgedAtCommit && analysedRevision(await read(analysisPath(projectKey))) !== analysed) {
+    throw new Error("SonarCloud analysed main again while this read it. Run it again");
+  }
+
+  return verdict(scope, { issues, hotspots, duplicated, analysed });
 }
 
 /**

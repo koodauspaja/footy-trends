@@ -45,26 +45,40 @@ export function issuesPath(projectKey: string, scope: SonarScope): string {
 }
 
 /**
- * The security hotspot search for a scope, in every status: one marked safe
- * in the interface is a waiver too.
+ * The two review statuses a hotspot can have. Each is asked for by name, not
+ * left to the search's default: one marked safe in the interface is a waiver too.
  *
  * decisions/935-sonar-gate.md
  */
-export function hotspotsPath(projectKey: string, scope: SonarScope): string {
-  const query = new URLSearchParams({ projectKey, ps: String(PAGE_SIZE) });
+export const HOTSPOT_STATUSES = ["TO_REVIEW", "REVIEWED"] as const;
+
+/**
+ * The security hotspot search for a scope and one review status.
+ *
+ * decisions/935-sonar-gate.md
+ */
+export function hotspotsPath(
+  projectKey: string,
+  scope: SonarScope,
+  status: (typeof HOTSPOT_STATUSES)[number]
+): string {
+  const query = new URLSearchParams({ projectKey, status, ps: String(PAGE_SIZE) });
   return `/api/hotspots/search?${withScope(query, scope)}`;
 }
 
 /**
  * The duplicated-line count for a scope: new lines for a pull request, every
- * line for `main`, with `new_lines` to tell a count Sonar left out from a
- * missing one.
+ * line for `main`, with `new_lines` and `new_violations` to tell a count Sonar
+ * left out from a missing one.
  *
  * decisions/935-sonar-gate.md
  */
 export function duplicationPath(projectKey: string, scope: SonarScope): string {
   const metric = "pullRequest" in scope ? "new_duplicated_lines" : "duplicated_lines";
-  const query = new URLSearchParams({ component: projectKey, metricKeys: `${metric},new_lines` });
+  const query = new URLSearchParams({
+    component: projectKey,
+    metricKeys: `${metric},new_lines,new_violations`,
+  });
   return `/api/measures/component?${withScope(query, scope)}`;
 }
 
@@ -99,6 +113,7 @@ type ApiIssue = {
 };
 type ApiHotspot = {
   component?: unknown;
+  ruleKey?: unknown;
   line?: unknown;
   securityCategory?: unknown;
   message?: unknown;
@@ -156,9 +171,9 @@ function reviewed(hotspot: ApiHotspot): string {
 }
 
 /**
- * One line per security hotspot: where, its category, what it says, and its
- * review status, with how it was resolved when it was reviewed in SonarCloud's
- * interface.
+ * One line per security hotspot: where, its rule and category, what it says,
+ * and its review status, with how a review in SonarCloud's interface resolved
+ * it.
  *
  * decisions/935-sonar-gate.md
  */
@@ -166,7 +181,7 @@ export function hotspotFindings(answer: unknown): Findings {
   const { total, rows } = list(answer, "hotspots");
   const lines = (rows as ApiHotspot[]).map(
     (hotspot) =>
-      `  ${place(hotspot.component, hotspot.line)} ${String(hotspot.securityCategory)} (${reviewed(hotspot)}): ${String(hotspot.message)}`
+      `  ${place(hotspot.component, hotspot.line)} ${String(hotspot.ruleKey)} (${String(hotspot.securityCategory)}, ${reviewed(hotspot)}): ${String(hotspot.message)}`
   );
   return { total, lines };
 }
@@ -189,8 +204,8 @@ function measure(answer: unknown, metric: string): number | null | undefined {
 
 /**
  * The duplicated-line count, 0 when Sonar left it out because a pull request
- * changed no line it analyses. A count missing otherwise, or unreadable, is an
- * error: nothing unread passes.
+ * changed no line it analyses, which a readable `new_violations` beside it
+ * shows. A count missing otherwise, or unreadable, is an error.
  *
  * decisions/935-sonar-gate.md
  */
@@ -199,9 +214,9 @@ export function duplicatedLines(answer: unknown, scope: SonarScope): number {
   const value = measure(answer, metric);
   if (typeof value === "number") return value;
   const newLines = measure(answer, "new_lines");
-  if (value === undefined && "pullRequest" in scope && (newLines === undefined || newLines === 0)) {
-    return 0;
-  }
+  const nothingNew = newLines === undefined || newLines === 0;
+  const answered = typeof measure(answer, "new_violations") === "number";
+  if (value === undefined && "pullRequest" in scope && nothingNew && answered) return 0;
   throw new TypeError(`SonarCloud's answer has no readable ${metric}`);
 }
 
@@ -249,11 +264,13 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
     ["Issues", report.issues],
     ["Security hotspots", report.hotspots],
   ] as const) {
-    lines.push(`${name}: ${findings.total}`, ...findings.lines);
-    if (findings.total > findings.lines.length) {
-      lines.push(`  …and ${findings.total - findings.lines.length} more`);
+    // A total that disagrees with the rows sent is read as the larger.
+    const count = Math.max(findings.total, findings.lines.length);
+    lines.push(`${name}: ${count}`, ...findings.lines);
+    if (count > findings.lines.length) {
+      lines.push(`  …and ${count - findings.lines.length} more`);
     }
-    if (findings.total > 0) passed = false;
+    if (count > 0) passed = false;
   }
 
   lines.push(`Duplicated lines: ${report.duplicated}`);
