@@ -52,9 +52,8 @@ export function sonarReader(token: string | undefined): ReadJson {
 
 /**
  * Reads the scope's issues, hotspots in both review statuses and duplication,
- * then judges them. For `main` at a named commit, which commit was analysed is
- * read before and after, so findings from a newer analysis are not judged as
- * the commit's.
+ * and judges them. For `main` at a named commit, the analysed commit is read
+ * before and after, so a newer analysis's findings are never judged as its.
  *
  * decisions/935-sonar-gate.md
  */
