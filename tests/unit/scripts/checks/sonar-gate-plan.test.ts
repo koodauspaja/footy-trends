@@ -137,6 +137,7 @@ describe("issueFindings", () => {
   });
 
   it("refuses an answer with no list or no total, so nothing unread passes", () => {
+    expect(() => issueFindings({ total: 0 })).toThrow(TypeError);
     expect(() => issueFindings({ total: 0 })).toThrow("no issues list and total");
     expect(() => issueFindings({ issues: [] })).toThrow("no issues list and total");
     expect(() => issueFindings(null)).toThrow("no issues list and total");
@@ -207,6 +208,7 @@ describe("duplicatedLines", () => {
   });
 
   it("refuses main's count missing, or any count unreadable", () => {
+    expect(() => duplicatedLines(answer(), MAIN)).toThrow(TypeError);
     expect(() => duplicatedLines(answer(), MAIN)).toThrow("no readable duplicated_lines");
     expect(() => duplicatedLines(answer({ metric: "duplicated_lines", value: "" }), MAIN)).toThrow(
       "no readable duplicated_lines"
@@ -227,6 +229,7 @@ describe("analysedRevision", () => {
   });
 
   it("refuses an answer that names no commit", () => {
+    expect(() => analysedRevision({ analyses: [] })).toThrow(TypeError);
     expect(() => analysedRevision({ analyses: [] })).toThrow("names no analysed commit");
     expect(() => analysedRevision({ analyses: [{}] })).toThrow("names no analysed commit");
     expect(() => analysedRevision(null)).toThrow("names no analysed commit");

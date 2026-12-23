@@ -121,7 +121,7 @@ function list(answer: unknown, key: "issues" | "hotspots"): { total: number; row
   const rows = body?.[key];
   const total = body?.total ?? body?.paging?.total;
   if (!Array.isArray(rows) || typeof total !== "number") {
-    throw new Error(`SonarCloud's ${key} answer has no ${key} list and total`);
+    throw new TypeError(`SonarCloud's ${key} answer has no ${key} list and total`);
   }
   return { total, rows };
 }
@@ -202,7 +202,7 @@ export function duplicatedLines(answer: unknown, scope: SonarScope): number {
   if (value === undefined && "pullRequest" in scope && (newLines === undefined || newLines === 0)) {
     return 0;
   }
-  throw new Error(`SonarCloud's answer has no readable ${metric}`);
+  throw new TypeError(`SonarCloud's answer has no readable ${metric}`);
 }
 
 /**
@@ -215,7 +215,8 @@ export function analysedRevision(answer: unknown): string {
   const revision = Array.isArray(analyses)
     ? (analyses[0] as { revision?: unknown } | undefined)?.revision
     : undefined;
-  if (typeof revision !== "string") throw new Error("SonarCloud names no analysed commit of main");
+  if (typeof revision !== "string")
+    throw new TypeError("SonarCloud names no analysed commit of main");
   return revision;
 }
 
