@@ -126,7 +126,9 @@ async function main(): Promise<void> {
 // The same shape as `backfill.ts` and `verify-sentry.ts`: anything the guards
 // inside `main` did not anticipate still leaves a sentence and an exit code
 // rather than a stack trace.
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   err(`Counting review findings failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
-});
+}

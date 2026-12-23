@@ -86,7 +86,9 @@ async function main(): Promise<void> {
 // A rejection here — an unusable connection string surfacing while `src/db`
 // builds its client, most likely — would otherwise be an unhandled rejection:
 // a stack trace, and an exit code that says nothing about what to fix.
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   err(`\nBackfill failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
-});
+}

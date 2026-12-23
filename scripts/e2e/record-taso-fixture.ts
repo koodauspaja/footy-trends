@@ -157,8 +157,10 @@ async function record(source: string): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   // The whole error, its cause and stack included.
   process.stderr.write(`${inspect(error)}\n`);
   process.exitCode = 1;
-});
+}

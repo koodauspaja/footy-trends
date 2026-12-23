@@ -50,4 +50,4 @@ async function runMigrations() {
   }
 }
 
-void runMigrations();
+await runMigrations();

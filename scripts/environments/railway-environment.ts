@@ -65,7 +65,9 @@ async function main(): Promise<void> {
 }
 
 // The failure the operator sees is the reason, not a Node stack.
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
-});
+}
