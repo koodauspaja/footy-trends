@@ -103,6 +103,7 @@ type ApiHotspot = {
   securityCategory?: unknown;
   message?: unknown;
   status?: unknown;
+  resolution?: unknown;
 };
 
 // `project:path/to/file.ts` to `path/to/file.ts:12`, or the file alone for a
@@ -145,9 +146,19 @@ export function issueFindings(answer: unknown): Findings {
   return { total, lines };
 }
 
+// `TO_REVIEW`, or `REVIEWED` with what the review in SonarCloud's interface
+// decided: `SAFE`, `ACKNOWLEDGED` or `FIXED`.
+function reviewed(hotspot: ApiHotspot): string {
+  const status = String(hotspot.status);
+  return typeof hotspot.resolution === "string"
+    ? `${status} as ${hotspot.resolution} in SonarCloud`
+    : status;
+}
+
 /**
  * One line per security hotspot: where, its category, what it says, and its
- * review status.
+ * review status, with how it was resolved when it was reviewed in SonarCloud's
+ * interface.
  *
  * decisions/935-sonar-gate.md
  */
@@ -155,7 +166,7 @@ export function hotspotFindings(answer: unknown): Findings {
   const { total, rows } = list(answer, "hotspots");
   const lines = (rows as ApiHotspot[]).map(
     (hotspot) =>
-      `  ${place(hotspot.component, hotspot.line)} ${String(hotspot.securityCategory)} (${String(hotspot.status)}): ${String(hotspot.message)}`
+      `  ${place(hotspot.component, hotspot.line)} ${String(hotspot.securityCategory)} (${reviewed(hotspot)}): ${String(hotspot.message)}`
   );
   return { total, lines };
 }
@@ -229,7 +240,7 @@ export function verdict(scope: SonarScope, report: Report): Verdict {
   if ("branch" in scope && scope.revision !== undefined && report.analysed !== scope.revision) {
     passed = false;
     lines.push(
-      `  The latest analysis is of ${String(report.analysed).slice(0, 7)}, not ${scope.revision.slice(0, 7)}. Run this again once SonarCloud has analysed it.`
+      `  The latest analysis is of ${String(report.analysed).slice(0, 7)}, not ${scope.revision.slice(0, 7)}. Rerun this job once SonarCloud has analysed it; if it already has, an older commit's analysis finished after it, so rerun SonarCloud's analysis of main for ${scope.revision.slice(0, 7)} first.`
     );
   }
 

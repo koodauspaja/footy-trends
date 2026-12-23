@@ -1,7 +1,7 @@
 /**
- * `npm run check:sonar -- <pull request number | main>`: fails when SonarCloud
- * reports anything over the limits for that scope. Nothing runs when this file
- * is imported.
+ * `npm run check:sonar -- <pull request number | main [commit]>`: fails on any
+ * issue, hotspot or duplicated line SonarCloud holds for that scope. Nothing
+ * runs when this file is imported.
  *
  * decisions/935-sonar-gate.md
  */

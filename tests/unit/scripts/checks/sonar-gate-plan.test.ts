@@ -144,23 +144,34 @@ describe("issueFindings", () => {
 });
 
 describe("hotspotFindings", () => {
-  it("lists each hotspot with its category and status, counting from the paging total", () => {
+  it("lists each hotspot with its category and status, and how a review in SonarCloud resolved it", () => {
     expect(
       hotspotFindings({
-        paging: { total: 1 },
+        paging: { total: 2 },
         hotspots: [
           {
             component: `${KEY}:scripts/backup/b2.ts`,
             line: 108,
             securityCategory: "weak-cryptography",
             status: "REVIEWED",
+            resolution: "SAFE",
             message: "Weak hash.",
+          },
+          {
+            component: `${KEY}:src/db/index.ts`,
+            line: 9,
+            securityCategory: "others",
+            status: "TO_REVIEW",
+            message: "Check this.",
           },
         ],
       })
     ).toEqual({
-      total: 1,
-      lines: ["  scripts/backup/b2.ts:108 weak-cryptography (REVIEWED): Weak hash."],
+      total: 2,
+      lines: [
+        "  scripts/backup/b2.ts:108 weak-cryptography (REVIEWED as SAFE in SonarCloud): Weak hash.",
+        "  src/db/index.ts:9 others (TO_REVIEW): Check this.",
+      ],
     });
   });
 
@@ -264,7 +275,7 @@ describe("verdict", () => {
 
     expect(result.passed).toBe(false);
     expect(result.lines[1]).toBe(
-      "  The latest analysis is of 0d29809, not 20b7883. Run this again once SonarCloud has analysed it."
+      "  The latest analysis is of 0d29809, not 20b7883. Rerun this job once SonarCloud has analysed it; if it already has, an older commit's analysis finished after it, so rerun SonarCloud's analysis of main for 20b7883 first."
     );
   });
 
