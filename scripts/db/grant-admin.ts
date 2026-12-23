@@ -58,7 +58,9 @@ async function main(): Promise<void> {
   out(result.message);
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   err(String(error));
   process.exitCode = 1;
-});
+}

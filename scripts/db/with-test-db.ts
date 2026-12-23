@@ -54,4 +54,4 @@ async function main(command: string, args: string[]): Promise<void> {
 }
 
 // Narrowed above: `fail` returns `never`, so this is the parsed invocation.
-void main(invocation.command, invocation.args);
+await main(invocation.command, invocation.args);

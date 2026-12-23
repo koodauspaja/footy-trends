@@ -143,7 +143,7 @@ async function repositoryLabels(token: string | undefined): Promise<Set<string> 
       return null;
     }
     for (const label of payload) {
-      const name = (label as { name?: unknown }).name;
+      const { name } = label as { name?: unknown };
       if (typeof name === "string") names.add(name);
     }
     // A short page is the last page. No cap: a repository cannot have so many
@@ -313,20 +313,18 @@ if (printMode === "version") {
 } else if (printMode === "json") {
   // Version, notes and domains from one resolution, for `release-pr.ts`. It
   // fails where `--print=notes` cannot: the caller applies labels.
-  domainsForRelease(decision)
-    .then((resolved) => labelsThatExist(resolved, githubToken()))
-    .then((domains) => {
-      out(
-        JSON.stringify({
-          version: decision.next,
-          notes: formatReleaseNotes(decision),
-          domains,
-        })
-      );
-    })
-    .catch(() => {
-      process.exitCode = 1;
-    });
+  try {
+    const domains = await labelsThatExist(await domainsForRelease(decision), githubToken());
+    out(
+      JSON.stringify({
+        version: decision.next,
+        notes: formatReleaseNotes(decision),
+        domains,
+      })
+    );
+  } catch {
+    process.exitCode = 1;
+  }
 } else if (printMode === "notes") {
   // No network at all: the pull request's labels name the domains, so nothing
   // here can fail and a release is always cuttable.

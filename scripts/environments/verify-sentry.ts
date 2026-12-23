@@ -83,7 +83,9 @@ async function main(): Promise<void> {
   process.exitCode = 1;
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   err(`Sentry verification failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
-});
+}

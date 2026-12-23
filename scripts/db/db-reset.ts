@@ -106,8 +106,10 @@ async function main(): Promise<void> {
   });
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   // The derivations' messages name a host at most, never a password.
   err(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
-});
+}
